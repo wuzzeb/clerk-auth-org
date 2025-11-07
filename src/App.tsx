@@ -1,58 +1,72 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
-import cloudflareLogo from './assets/Cloudflare_Logo.svg'
-import './App.css'
+import "./App.css";
+import {
+  ClerkProvider,
+  OrganizationSwitcher,
+  SignedIn,
+  SignedOut,
+  SignIn,
+  useOrganizationList,
+} from "@clerk/clerk-react";
 
-function App() {
-  const [count, setCount] = useState(0)
-  const [name, setName] = useState('unknown')
+function connectWs(orgId: string) {
+  const ws = new WebSocket(
+    `ws://${window.location.host}/api/websocket/${orgId}`
+  );
+
+  ws.onopen = () => {
+    console.log("WebSocket connected");
+    ws.send("Hello, server!");
+  };
+
+  ws.onmessage = (event) => {
+    console.log("Received from server:", event.data);
+  };
+
+  ws.onerror = (error) => {
+    console.error("WebSocket error:", error);
+  };
+
+  ws.onclose = () => {
+    console.log("WebSocket disconnected");
+  };
+}
+
+function WebsocketTest() {
+  const orgs = useOrganizationList({ userMemberships: true });
 
   return (
     <>
-      <div>
-        <a href='https://vite.dev' target='_blank'>
-          <img src={viteLogo} className='logo' alt='Vite logo' />
-        </a>
-        <a href='https://react.dev' target='_blank'>
-          <img src={reactLogo} className='logo react' alt='React logo' />
-        </a>
-        <a href='https://workers.cloudflare.com/' target='_blank'>
-          <img src={cloudflareLogo} className='logo cloudflare' alt='Cloudflare logo' />
-        </a>
-      </div>
-      <h1>Vite + React + Cloudflare</h1>
-      <div className='card'>
-        <button
-          onClick={() => setCount((count) => count + 1)}
-          aria-label='increment'
-        >
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.tsx</code> and save to test HMR
-        </p>
-      </div>
-      <div className='card'>
-        <button
-          onClick={() => {
-            fetch('/api/')
-              .then((res) => res.json() as Promise<{ name: string }>)
-              .then((data) => setName(data.name))
-          }}
-          aria-label='get name'
-        >
-          Name from API is: {name}
-        </button>
-        <p>
-          Edit <code>worker/index.ts</code> to change the name
-        </p>
-      </div>
-      <p className='read-the-docs'>
-        Click on the Vite and React logos to learn more
-      </p>
+      <SignedIn>
+        <div>
+          <OrganizationSwitcher />
+        </div>
+        <div>
+          {orgs.userMemberships.data?.map((org) => (
+            <div key={org.id}>
+              <p>Organization: {org.organization.id}</p>
+              <button
+                onClick={() => connectWs(org.organization.id)}
+                aria-label="connect websocket"
+              >
+                Connect Websocket {org.organization.id}
+              </button>
+            </div>
+          ))}
+        </div>
+      </SignedIn>
+      <SignedOut>
+        <SignIn />
+      </SignedOut>
     </>
-  )
+  );
 }
 
-export default App
+function App() {
+  return (
+    <ClerkProvider publishableKey={import.meta.env.VITE_CLERK_PUBLISHABLE_KEY}>
+      <WebsocketTest />
+    </ClerkProvider>
+  );
+}
+
+export default App;
